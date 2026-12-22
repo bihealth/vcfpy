@@ -46,3 +46,9 @@ def test_substitution_indel(vcf_header):
     EXPECTED = "Substitution(type_='INDEL', value='TG')"
     RESULT = parser.process_alt(vcf_header, "AAAC", "TG")
     assert str(RESULT) == EXPECTED
+
+
+def test_symbolic_allele_with_bracket(vcf_header):
+    result = parser.process_alt(vcf_header, "A", "<DEL:ME[foo]>")
+    assert str(result) == "SymbolicAllele('DEL:ME[foo]')"
+    assert result.serialize() == "<DEL:ME[foo]>"

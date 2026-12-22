@@ -51,7 +51,7 @@ class QuotedStringSplitter:
         assert len(brackets) == 2
         self.brackets = brackets
 
-    def run(self, s: str) -> list[str]:
+    def run(self, s: str, quote_values_only: bool = False) -> list[str]:
         """Split string ``s`` at delimiter, correctly interpreting quotes
 
         Further, interprets arrays wrapped in one level of ``[]``.  No
@@ -73,6 +73,17 @@ class QuotedStringSplitter:
         # run state automaton
         state: Literal[0, 1, 2, 3, 4] = self.NORMAL
         for pos, c in enumerate(s):
+            if (
+                quote_values_only
+                and state == self.NORMAL
+                and c == self.quote
+                and (
+                    pos == 0
+                    or (equals_pos := s.find("=", begins[-1], pos)) == -1
+                    or s[equals_pos + 1 : pos].strip()
+                )
+            ):
+                continue
             state = DISPATCH[state](c, pos, begins, ends)
         ends.append(len(s))
         assert len(begins) == len(ends)
@@ -155,7 +166,7 @@ def parse_mapping(value: str) -> dict[str, bool | str | list[str]]:
     if not value.startswith("<") or not value.endswith(">"):
         raise exceptions.InvalidHeaderException("Header mapping value was not wrapped in angular brackets")
     # split the comma-separated list into pairs, ignoring commas in quotes
-    pairs = split_quoted_string(value[1:-1], delim=",", quote='"')
+    pairs = QuotedStringSplitter().run(value[1:-1], quote_values_only=True)
     # split these pairs into key/value pairs, converting flags to mappings
     # to True
     key_values: list[tuple[str, bool | str | list[str]]] = []
@@ -348,7 +359,7 @@ def process_sub(ref: str, alt_str: str) -> record.Substitution:
 def process_alt(header: header.Header, ref: str, alt_str: str) -> record.AltRecord:
     """Process alternative value using Header in ``header``"""
     # By its nature, this function contains a large number of case distinctions
-    if "]" in alt_str or "[" in alt_str:
+    if ("]" in alt_str or "[" in alt_str) and not (alt_str[0] == "<" and alt_str[-1] == ">"):
         return record.BreakEnd(*parse_breakend(alt_str))
     elif alt_str[0] == "." and len(alt_str) > 0:
         return record.SingleBreakEnd(record.FORWARD, alt_str[1:])
