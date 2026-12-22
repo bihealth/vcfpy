@@ -77,6 +77,14 @@ def test_vcf_header_line_parser_parse_mapping_quoted():
     INPUT = r'<key=value,key2="value,value">'
     EXPECTED = (("key", "value"), ("key2", "value,value"))
     assert EXPECTED == tuple(parser.parse_mapping(INPUT).items())
+    assert parser.parse_mapping('<ID=foo"bar,Description="deletion">') == {
+        "ID": 'foo"bar',
+        "Description": "deletion",
+    }
+    assert parser.parse_mapping('<ID=foo="bar,Description="deletion">') == {
+        "ID": 'foo="bar',
+        "Description": "deletion",
+    }
 
 
 def test_vcf_header_line_parser_parse_mapping_escaped():
